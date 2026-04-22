@@ -314,6 +314,7 @@
             gameStarted: false,
             gamePaused: false,
             levelComplete: false,
+            deathTriggered: false,
             hintVisible: false,
             lastTime: 0,
             animCounter: 0
@@ -571,7 +572,9 @@
             document.getElementById('hintBtn').addEventListener('click', toggleHint);
             document.getElementById('msgBtn').addEventListener('click', () => {
                 document.getElementById('message').style.display = 'none';
-                if (game.levelComplete) {
+                if (game.deathTriggered) {
+                    resetLevel();
+                } else if (game.levelComplete) {
                     nextLevel();
                 }
             });
@@ -595,6 +598,7 @@
 
             game.currentLevel = levelIndex;
             game.levelComplete = false;
+            game.deathTriggered = false;
             const level = LEVELS[levelIndex];
             
             // 深拷贝地图
@@ -902,6 +906,7 @@
         }
 
         function triggerDeath(message) {
+            game.deathTriggered = true;
             showMessage("💀 失败！", message + " 按 R 重新开始。", "重试");
         }
 
