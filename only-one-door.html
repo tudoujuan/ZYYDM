@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>只有一道门 - 解谜闯关</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #1a1a2e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            font-family: 'Courier New', monospace;
+            color: #eee;
+            padding: 20px;
+        }
+
+        #gameContainer {
+            position: relative;
+            border: 4px solid #4a4a6a;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(100, 100, 200, 0.3);
+        }
+
+        #gameCanvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            background: #0f0f1a;
+        }
+
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        #levelInfo {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            color: #aaffaa;
+        }
+
+        #keysCollected {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            color: #ffdd66;
+        }
+
+        #controls {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        #controls p {
+            margin: 5px 0;
+            color: #888;
+            font-size: 12px;
+        }
+
+        #buttons {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        button {
+            background: #3a3a5a;
+            color: #fff;
+            border: 2px solid #5a5a8a;
+            padding: 10px 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #5a5a8a;
+            border-color: #7a7aaa;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px 50px;
+            border-radius: 8px;
+            text-align: center;
+            display: none;
+            border: 2px solid #5a5a8a;
+        }
+
+        #message h2 {
+            color: #aaffaa;
+            margin-bottom: 15px;
+            font-size: 24px;
+        }
+
+        #message p {
+            color: #ccc;
+            margin-bottom: 20px;
+        }
+
+        #message button {
+            background: #4a6a4a;
+            border-color: #6a8a6a;
+        }
+
+        #message button:hover {
+            background: #5a7a5a;
+        }
+
+        #titleScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(26, 26, 46, 0.98);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+        }
+
+        #titleScreen h1 {
+            font-size: 36px;
+            color: #aaffaa;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(170, 255, 170, 0.5);
+        }
+
+        #titleScreen .subtitle {
+            color: #888;
+            font-size: 16px;
+            margin-bottom: 40px;
+        }
+
+        #titleScreen .instructions {
+            text-align: left;
+            color: #aaa;
+            font-size: 12px;
+            margin-bottom: 30px;
+            line-height: 1.8;
+        }
+
+        #titleScreen .instructions span {
+            color: #ffdd66;
+        }
+
+        #startBtn {
+            background: #4a6a4a;
+            border-color: #6a8a6a;
+            font-size: 18px;
+            padding: 15px 40px;
+        }
+
+        #startBtn:hover {
+            background: #5a7a5a;
+        }
+
+        .hint-text {
+            position: absolute;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 20px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #aaa;
+            display: none;
+            max-width: 80%;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div id="ui">
+            <div id="levelInfo">关卡 1</div>
+            <div id="keysCollected">🔑 钥匙: 0/0</div>
+        </div>
+
+        <div id="titleScreen">
+            <h1>🚪 只有一道门</h1>
+            <p class="subtitle">一款像素风格解谜闯关游戏</p>
+            <div class="instructions">
+                <p><span>↑↓←→</span> 或 <span>WASD</span> 控制角色移动</p>
+                <p><span>R</span> 重置当前关卡</p>
+                <p>收集 <span>🔑钥匙</span> 打开 <span>🚪门</span></p>
+                <p>小心 <span>隐藏陷阱</span>，它们会让你重新开始！</p>
+                <p>观察地图，找到唯一的出口门！</p>
+            </div>
+            <button id="startBtn">开始游戏</button>
+        </div>
+
+        <div id="message">
+            <h2 id="msgTitle">关卡完成！</h2>
+            <p id="msgText">准备进入下一关...</p>
+            <button id="msgBtn">继续</button>
+        </div>
+
+        <div class="hint-text" id="hintText"></div>
+    </div>
+
+    <div id="controls">
+        <div id="buttons">
+            <button id="resetBtn">重置关卡 (R)</button>
+            <button id="hintBtn">查看提示 (H)</button>
+        </div>
+        <p>方向键/WASD 移动 | R 重置 | H 提示</p>
+    </div>
+
+    <script>
+        // ========== 游戏配置 ==========
+        const CONFIG = {
+            TILE_SIZE: 40,
+            PLAYER_SPEED: 4,
+            PLAYER_SIZE: 32,
+            COLORS: {
+                FLOOR: '#2a2a4a',
+                FLOOR_ALT: '#252545',
+                WALL: '#1a1a2e',
+                WALL_HIGHLIGHT: '#3a3a5a',
+                PLAYER: '#66ff99',
+                PLAYER_SHADOW: '#44cc77',
+                DOOR_LOCKED: '#884444',
+                DOOR_OPEN: '#448844',
+                DOOR_FRAME: '#aa6633',
+                KEY: '#ffdd66',
+                KEY_GLOW: '#ffaa00',
+                TRAP_HIDDEN: '#2a2a4a',
+                TRAP_TRIGGERED: '#ff4444',
+                SPIKE: '#882222',
+                SWITCH_OFF: '#555577',
+                SWITCH_ON: '#55aa55',
+                PRESSURE_PLATE: '#444466',
+                PRESSURE_PLATE_ACTIVE: '#666688',
+                PORTAL_BLUE: '#4488ff',
+                PORTAL_ORANGE: '#ff8844',
+                ICE: '#88ccff',
+                BREAKABLE: '#665544',
+                GOAL: '#66ff99'
+            }
+        };
+
+        // ========== 瓦片类型 ==========
+        const TILE = {
+            FLOOR: 0,
+            WALL: 1,
+            DOOR: 2,
+            KEY: 3,
+            TRAP_SPIKE: 4,
+            SWITCH: 5,
+            PRESSURE_PLATE: 6,
+            PORTAL_A: 7,
+            PORTAL_B: 8,
+            ICE: 9,
+            BREAKABLE: 10,
+            TRAP_HIDDEN: 11,
+            GOAL: 12,
+            LOCKED_DOOR: 13,
+            EXIT: 14,
+            SAFE_FLOOR: 15
+        };
+
+        // ========== 游戏状态 ==========
+        const game = {
+            canvas: null,
+            ctx: null,
+            currentLevel: 0,
+            keysCollected: 0,
+            keysRequired: 0,
+            player: { x: 0, y: 0, targetX: 0, targetY: 0, moving: false, direction: 'down', animFrame: 0 },
+            keys: {},
+            levelData: null,
+            traps: [],
+            doors: [],
+            keyItems: [],
+            switches: [],
+            pressurePlates: [],
+            portals: [],
+            breakables: [],
+            gameStarted: false,
+            gamePaused: false,
+            levelComplete: false,
+            hintVisible: false,
+            lastTime: 0,
+            animCounter: 0
+        };
+
+        // ========== 关卡数据 ==========
+        const LEVELS = [
+            // 关卡 1: 教程 - 简单移动
+            {
+                name: "初识",
+                hint: "用方向键移动到绿色的门即可过关。",
+                width: 10,
+                height: 8,
+                playerStart: { x: 1, y: 1 },
+                map: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 14, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ],
+                objects: [],
+                message: "欢迎来到《只有一道门》！找到唯一的出口门即可过关。"
+            },
+            // 关卡 2: 钥匙与门
+            {
+                name: "解锁",
+                hint: "找到金色钥匙，然后去打开锁住的门。",
+                width: 12,
+                height: 10,
+                playerStart: { x: 1, y: 8 },
+                map: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 13, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ],
+                objects: [
+                    { type: 'key', x: 5, y: 6, collected: false }
+                ],
+                keysRequired: 1,
+                message: "这扇门被锁住了。你需要找到钥匙才能打开它。"
+            },
+            // 关卡 3: 隐藏陷阱（地面颜色相同）
+            {
+                name: "陷阱",
+                hint: "有些地板是陷阱！小心行走，找到安全的路径。提示：陷阱有细微的颜色差异。",
+                width: 12,
+                height: 10,
+                playerStart: { x: 1, y: 1 },
+                map: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 15, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 11, 11, 0, 1, 0, 11, 11, 11, 0, 1],
+                    [1, 0, 11, 15, 0, 1, 0, 11, 15, 11, 0, 1],
+                    [1, 0, 11, 0, 15, 1, 0, 11, 0, 11, 0, 1],
+                    [1, 1, 1, 0, 0, 1, 0, 11, 0, 15, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 11, 15, 0, 0, 1],
+                    [1, 0, 0, 11, 11, 11, 11, 11, 0, 11, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ],
+                objects: [],
+                message: "小心！有些地板下面藏着陷阱。安全地板的颜色略有不同...",
+                safeTiles: [
+                    { x: 1, y: 1 }, { x: 3, y: 3 }, { x: 4, y: 4 },
+                    { x: 8, y: 3 }, { x: 9, y: 5 }, { x: 8, y: 6 }
+                ]
+            },
+            // 关卡 4: 压力板机关
+            {
+                name: "机关",
+                hint: "站在压力板上可以打开某些机关。注意压力板需要持续施压！",
+                width: 14,
+                height: 10,
+                playerStart: { x: 1, y: 1 },
+                map: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 1, 10, 10, 10, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 6, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ],
+                objects: [],
+                pressurePlates: [
+                    { x: 3, y: 5, linkedTo: [{ x: 6, y: 3 }, { x: 7, y: 3 }, { x: 8, y: 3 }], active: false }
+                ],
+                message: "压力板可以控制可破坏的墙壁。站上去看看会发生什么！"
+            },
+            // 关卡 5: 传送门
+            {
+                name: "传送",
+                hint: "蓝色和橙色传送门相互连接。利用它们到达钥匙！",
+                width: 14,
+                height: 10,
+                playerStart: { x: 1, y: 8 },
+                map: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 13, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 7, 0, 0, 0, 8, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ],
+                objects: [
+                    { type: 'key', x: 7, y: 3, collected: false }
+                ],
+                keysRequired: 1,
+                portals: [
+                    { x: 4, y: 6, color: 'blue', pairX: 8, pairY: 6 },
+                    { x: 8, y: 6, color: 'orange', pairX: 4, pairY: 6 }
+                ],
+                message: "传送门可以瞬间移动！蓝色和橙色是一对。"
+            },
+            // 关卡 6: 综合挑战
+            {
+                name: "迷宫",
+                hint: "这是一个综合关卡。结合你学到的所有技巧：观察安全地板、使用传送门、收集钥匙！",
+                width: 16,
+                height: 12,
+                playerStart: { x: 1, y: 10 },
+                map: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 13, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 15, 0, 11, 0, 1, 0, 7, 1, 0, 0, 0, 11, 0, 11, 1],
+                    [1, 0, 11, 15, 11, 1, 0, 0, 1, 0, 0, 0, 0, 15, 0, 1],
+                    [1, 11, 15, 11, 0, 1, 0, 0, 1, 0, 8, 0, 15, 0, 11, 1],
+                    [1, 0, 11, 0, 15, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ],
+                objects: [
+                    { type: 'key', x: 13, y: 7, collected: false }
+                ],
+                keysRequired: 1,
+                portals: [
+                    { x: 7, y: 6, color: 'blue', pairX: 10, pairY: 8 },
+                    { x: 10, y: 8, color: 'orange', pairX: 7, pairY: 6 }
+                ],
+                message: "最终挑战！结合所有技巧，找到出口！"
+            },
+            // 关卡 7: 冰面滑行
+            {
+                name: "冰面",
+                hint: "冰面会让你一直滑行直到撞到墙或离开冰面。利用这个机制！",
+                width: 14,
+                height: 12,
+                playerStart: { x: 1, y: 5 },
+                map: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 0, 1],
+                    [1, 0, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 0, 1],
+                    [1, 0, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 13, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ],
+                objects: [
+                    { type: 'key', x: 6, y: 3, collected: false }
+                ],
+                keysRequired: 1,
+                message: "冰面很滑！一旦踏上，你会一直滑到撞到障碍物。找到钥匙需要精确的滑行控制！"
+            },
+            // 关卡 8: 最终挑战
+            {
+                name: "终章",
+                hint: "这是最后一关！运用你学会的一切：陷阱、钥匙、传送门、冰面、压力板...祝你好运！",
+                width: 18,
+                height: 14,
+                playerStart: { x: 1, y: 12 },
+                map: [
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 13, 1],
+                    [1, 15, 0, 11, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
+                    [1, 0, 11, 15, 11, 1, 0, 7, 0, 1, 0, 9, 9, 9, 9, 0, 0, 1],
+                    [1, 11, 15, 11, 0, 1, 0, 0, 0, 1, 0, 9, 9, 9, 9, 0, 0, 1],
+                    [1, 0, 11, 0, 15, 1, 0, 0, 0, 10, 0, 9, 9, 9, 9, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 6, 1, 1, 9, 9, 9, 9, 0, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [1, 0, 8, 0, 0, 0, 0, 0, 0, 1, 0, 11, 0, 11, 0, 11, 0, 1],
+                    [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 15, 0, 15, 0, 0, 1],
+                    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                ],
+                objects: [
+                    { type: 'key', x: 14, y: 7, collected: false }
+                ],
+                keysRequired: 1,
+                portals: [
+                    { x: 7, y: 6, color: 'blue', pairX: 2, pairY: 11 },
+                    { x: 2, y: 11, color: 'orange', pairX: 7, pairY: 6 }
+                ],
+                pressurePlates: [
+                    { x: 8, y: 9, linkedTo: [{ x: 9, y: 8 }], active: false }
+                ],
+                message: "最后的挑战！出口就在前方，运用你所有的智慧！"
+            }
+        ];
+
+        // ========== 初始化 ==========
+        function init() {
+            game.canvas = document.getElementById('gameCanvas');
+            game.ctx = game.canvas.getContext('2d');
+            
+            // 键盘事件
+            document.addEventListener('keydown', (e) => {
+                game.keys[e.key.toLowerCase()] = true;
+                game.keys[e.code] = true;
+                
+                if (e.key.toLowerCase() === 'r') {
+                    resetLevel();
+                }
+                if (e.key.toLowerCase() === 'h') {
+                    toggleHint();
+                }
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                game.keys[e.key.toLowerCase()] = false;
+                game.keys[e.code] = false;
+            });
+
+            // 按钮事件
+            document.getElementById('startBtn').addEventListener('click', startGame);
+            document.getElementById('resetBtn').addEventListener('click', resetLevel);
+            document.getElementById('hintBtn').addEventListener('click', toggleHint);
+            document.getElementById('msgBtn').addEventListener('click', () => {
+                document.getElementById('message').style.display = 'none';
+                if (game.levelComplete) {
+                    nextLevel();
+                }
+            });
+
+            // 开始游戏循环
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            document.getElementById('titleScreen').style.display = 'none';
+            game.gameStarted = true;
+            loadLevel(0);
+        }
+
+        function loadLevel(levelIndex) {
+            if (levelIndex >= LEVELS.length) {
+                showMessage("🎉 恭喜通关！", "你已完成所有关卡！你是真正的解谜大师！", "重新开始");
+                game.currentLevel = 0;
+                return;
+            }
+
+            game.currentLevel = levelIndex;
+            game.levelComplete = false;
+            const level = LEVELS[levelIndex];
+            
+            // 深拷贝地图
+            game.levelData = JSON.parse(JSON.stringify(level.map));
+            game.keysCollected = 0;
+            game.keysRequired = level.keysRequired || 0;
+            
+            // 玩家位置
+            game.player.x = level.playerStart.x * CONFIG.TILE_SIZE;
+            game.player.y = level.playerStart.y * CONFIG.TILE_SIZE;
+            game.player.targetX = game.player.x;
+            game.player.targetY = game.player.y;
+            game.player.moving = false;
+            
+            // 重置对象
+            game.keyItems = level.objects ? level.objects.filter(o => o.type === 'key').map(o => ({ ...o, collected: false })) : [];
+            game.portals = level.portals ? level.portals.map(p => ({ ...p })) : [];
+            game.pressurePlates = level.pressurePlates ? level.pressurePlates.map(p => ({ ...p, active: false })) : [];
+            
+            // 更新UI
+            document.getElementById('levelInfo').textContent = `关卡 ${levelIndex + 1}: ${level.name}`;
+            updateKeysUI();
+            
+            // 显示关卡提示
+            if (level.message) {
+                showMessage(`关卡 ${levelIndex + 1}: ${level.name}`, level.message, "开始");
+            }
+        }
+
+        function updateKeysUI() {
+            document.getElementById('keysCollected').textContent = 
+                `🔑 钥匙: ${game.keysCollected}/${game.keysRequired}`;
+        }
+
+        function showMessage(title, text, btnText) {
+            document.getElementById('msgTitle').textContent = title;
+            document.getElementById('msgText').textContent = text;
+            document.getElementById('msgBtn').textContent = btnText;
+            document.getElementById('message').style.display = 'block';
+        }
+
+        function toggleHint() {
+            const hintEl = document.getElementById('hintText');
+            const level = LEVELS[game.currentLevel];
+            
+            if (game.hintVisible) {
+                hintEl.style.display = 'none';
+                game.hintVisible = false;
+            } else {
+                hintEl.textContent = "💡 " + level.hint;
+                hintEl.style.display = 'block';
+                game.hintVisible = true;
+            }
+        }
+
+        function resetLevel() {
+            if (game.gameStarted) {
+                loadLevel(game.currentLevel);
+            }
+        }
+
+        function nextLevel() {
+            loadLevel(game.currentLevel + 1);
+        }
+
+        // ========== 游戏循环 ==========
+        function gameLoop(timestamp) {
+            const deltaTime = timestamp - game.lastTime;
+            game.lastTime = timestamp;
+            game.animCounter += deltaTime;
+            
+            if (game.gameStarted && !game.levelComplete) {
+                update(deltaTime);
+            }
+            render();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ========== 更新逻辑 ==========
+        function update(deltaTime) {
+            const player = game.player;
+            
+            // 处理输入 - 只有在没有移动时才处理新输入
+            if (!player.moving) {
+                let dx = 0, dy = 0;
+                
+                if (game.keys['arrowup'] || game.keys['w'] || game.keys['ArrowUp'] || game.keys['KeyW']) {
+                    dy = -1;
+                    player.direction = 'up';
+                }
+                if (game.keys['arrowdown'] || game.keys['s'] || game.keys['ArrowDown'] || game.keys['KeyS']) {
+                    dy = 1;
+                    player.direction = 'down';
+                }
+                if (game.keys['arrowleft'] || game.keys['a'] || game.keys['ArrowLeft'] || game.keys['KeyA']) {
+                    dx = -1;
+                    player.direction = 'left';
+                }
+                if (game.keys['arrowright'] || game.keys['d'] || game.keys['ArrowRight'] || game.keys['KeyD']) {
+                    dx = 1;
+                    player.direction = 'right';
+                }
+                
+                if (dx !== 0 || dy !== 0) {
+                    const currentTileX = Math.floor(player.x / CONFIG.TILE_SIZE);
+                    const currentTileY = Math.floor(player.y / CONFIG.TILE_SIZE);
+                    const newX = currentTileX + dx;
+                    const newY = currentTileY + dy;
+                    
+                    // 检查是否可以移动
+                    if (canMoveTo(newX, newY)) {
+                        player.targetX = newX * CONFIG.TILE_SIZE;
+                        player.targetY = newY * CONFIG.TILE_SIZE;
+                        player.moving = true;
+                    }
+                }
+            }
+            
+            // 平滑移动
+            if (player.moving) {
+                const speed = CONFIG.PLAYER_SPEED * (deltaTime / 16);
+                const dx = player.targetX - player.x;
+                const dy = player.targetY - player.y;
+                
+                if (Math.abs(dx) > speed) {
+                    player.x += Math.sign(dx) * speed;
+                } else {
+                    player.x = player.targetX;
+                }
+                
+                if (Math.abs(dy) > speed) {
+                    player.y += Math.sign(dy) * speed;
+                } else {
+                    player.y = player.targetY;
+                }
+                
+                // 检查是否到达目标
+                if (player.x === player.targetX && player.y === player.targetY) {
+                    player.moving = false;
+                    onTileEnter(Math.floor(player.x / CONFIG.TILE_SIZE), Math.floor(player.y / CONFIG.TILE_SIZE));
+                }
+            }
+            
+            // 更新压力板状态
+            updatePressurePlates();
+        }
+
+        function canMoveTo(tileX, tileY) {
+            const level = LEVELS[game.currentLevel];
+            
+            // 检查边界
+            if (tileX < 0 || tileX >= level.width || tileY < 0 || tileY >= level.height) {
+                return false;
+            }
+            
+            const tile = game.levelData[tileY][tileX];
+            
+            // 墙壁
+            if (tile === TILE.WALL) return false;
+            
+            // 锁着的门（需要钥匙）
+            if (tile === TILE.LOCKED_DOOR) {
+                return game.keysCollected >= game.keysRequired;
+            }
+            
+            // 可破坏的墙（只有在压力板激活时才可通过）
+            if (tile === TILE.BREAKABLE) {
+                // 检查是否有压力板控制这个位置
+                for (const plate of game.pressurePlates) {
+                    if (plate.linkedTo.some(pos => pos.x === tileX && pos.y === tileY)) {
+                        return plate.active;
+                    }
+                }
+                return false;
+            }
+            
+            return true;
+        }
+
+        function onTileEnter(tileX, tileY) {
+            const tile = game.levelData[tileY][tileX];
+            
+            // 隐藏陷阱 - 触发
+            if (tile === TILE.TRAP_HIDDEN) {
+                triggerDeath("你踩到了隐藏的陷阱！");
+                return;
+            }
+            
+            // 尖刺陷阱
+            if (tile === TILE.TRAP_SPIKE) {
+                triggerDeath("你被尖刺刺中了！");
+                return;
+            }
+            
+            // 检查钥匙
+            for (const key of game.keyItems) {
+                if (!key.collected && key.x === tileX && key.y === tileY) {
+                    key.collected = true;
+                    game.keysCollected++;
+                    updateKeysUI();
+                    
+                    // 如果收集够了钥匙，打开锁着的门
+                    if (game.keysCollected >= game.keysRequired) {
+                        // 解锁门 - 找到所有LOCKED_DOOR并替换
+                        for (let y = 0; y < game.levelData.length; y++) {
+                            for (let x = 0; x < game.levelData[y].length; x++) {
+                                if (game.levelData[y][x] === TILE.LOCKED_DOOR) {
+                                    game.levelData[y][x] = TILE.FLOOR;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // 传送门
+            for (const portal of game.portals) {
+                if (portal.x === tileX && portal.y === tileY) {
+                    // 传送到配对的传送门旁边
+                    const pairX = portal.pairX;
+                    const pairY = portal.pairY;
+                    
+                    // 找一个可以站立的位置
+                    const positions = [
+                        { x: pairX, y: pairY - 1 },
+                        { x: pairX, y: pairY + 1 },
+                        { x: pairX - 1, y: pairY },
+                        { x: pairX + 1, y: pairY },
+                        { x: pairX, y: pairY }
+                    ];
+                    
+                    for (const pos of positions) {
+                        if (canMoveTo(pos.x, pos.y)) {
+                            game.player.x = pos.x * CONFIG.TILE_SIZE;
+                            game.player.y = pos.y * CONFIG.TILE_SIZE;
+                            game.player.targetX = game.player.x;
+                            game.player.targetY = game.player.y;
+                            break;
+                        }
+                    }
+                    return;
+                }
+            }
+            
+            // 出口
+            if (tile === TILE.EXIT) {
+                game.levelComplete = true;
+                if (game.currentLevel >= LEVELS.length - 1) {
+                    showMessage("🎉 恭喜通关！", "你已完成所有关卡！感谢游玩《只有一道门》！", "重新开始");
+                } else {
+                    showMessage("✨ 关卡完成！", `准备进入第 ${game.currentLevel + 2} 关...`, "继续");
+                }
+            }
+            
+            // 冰面 - 继续滑动
+            if (tile === TILE.ICE && !game.player.moving) {
+                slideOnIce();
+            }
+        }
+
+        function slideOnIce() {
+            const player = game.player;
+            const currentX = Math.floor(player.x / CONFIG.TILE_SIZE);
+            const currentY = Math.floor(player.y / CONFIG.TILE_SIZE);
+            
+            let dx = 0, dy = 0;
+            switch (player.direction) {
+                case 'up': dy = -1; break;
+                case 'down': dy = 1; break;
+                case 'left': dx = -1; break;
+                case 'right': dx = 1; break;
+            }
+            
+            const nextX = currentX + dx;
+            const nextY = currentY + dy;
+            
+            if (canMoveTo(nextX, nextY)) {
+                player.targetX = nextX * CONFIG.TILE_SIZE;
+                player.targetY = nextY * CONFIG.TILE_SIZE;
+                player.moving = true;
+            }
+        }
+
+        function updatePressurePlates() {
+            const playerTileX = Math.floor(game.player.x / CONFIG.TILE_SIZE);
+            const playerTileY = Math.floor(game.player.y / CONFIG.TILE_SIZE);
+            
+            for (const plate of game.pressurePlates) {
+                const wasActive = plate.active;
+                plate.active = (plate.x === playerTileX && plate.y === playerTileY);
+                
+                // 状态改变时，更新链接的方块
+                if (wasActive !== plate.active) {
+                    for (const pos of plate.linkedTo) {
+                        if (plate.active) {
+                            // 激活时，破坏可破坏方块
+                            if (game.levelData[pos.y][pos.x] === TILE.BREAKABLE) {
+                                game.levelData[pos.y][pos.x] = TILE.FLOOR;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function triggerDeath(message) {
+            showMessage("💀 失败！", message + " 按 R 重新开始。", "重试");
+        }
+
+        // ========== 渲染 ==========
+        function render() {
+            const ctx = game.ctx;
+            const { TILE_SIZE, COLORS } = CONFIG;
+            
+            // 清屏
+            ctx.fillStyle = COLORS.WALL;
+            ctx.fillRect(0, 0, game.canvas.width, game.canvas.height);
+            
+            if (!game.gameStarted) {
+                // 标题屏幕背景动画
+                renderTitleBackground();
+                return;
+            }
+            
+            const level = LEVELS[game.currentLevel];
+            
+            // 渲染地图
+            for (let y = 0; y < game.levelData.length; y++) {
+                for (let x = 0; x < game.levelData[y].length; x++) {
+                    const tile = game.levelData[y][x];
+                    const px = x * TILE_SIZE;
+                    const py = y * TILE_SIZE;
+                    
+                    renderTile(ctx, tile, px, py, x, y);
+                }
+            }
+            
+            // 渲染传送门
+            for (const portal of game.portals) {
+                renderPortal(ctx, portal);
+            }
+            
+            // 渲染压力板
+            for (const plate of game.pressurePlates) {
+                renderPressurePlate(ctx, plate);
+            }
+            
+            // 渲染钥匙
+            for (const key of game.keyItems) {
+                if (!key.collected) {
+                    renderKey(ctx, key);
+                }
+            }
+            
+            // 渲染玩家
+            renderPlayer(ctx);
+        }
+
+        function renderTile(ctx, tile, px, py, tileX, tileY) {
+            const { TILE_SIZE, COLORS } = CONFIG;
+            const time = game.animCounter;
+            
+            switch (tile) {
+                case TILE.FLOOR:
+                case TILE.SAFE_FLOOR:
+                    // 地板棋盘格
+                    ctx.fillStyle = (tileX + tileY) % 2 === 0 ? COLORS.FLOOR : COLORS.FLOOR_ALT;
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                    
+                    // 安全地板有细微标记
+                    if (tile === TILE.SAFE_FLOOR) {
+                        ctx.fillStyle = 'rgba(100, 255, 100, 0.1)';
+                        ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                    }
+                    break;
+                    
+                case TILE.WALL:
+                    ctx.fillStyle = COLORS.WALL;
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                    // 墙壁高光
+                    ctx.fillStyle = COLORS.WALL_HIGHLIGHT;
+                    ctx.fillRect(px, py, TILE_SIZE, 4);
+                    ctx.fillRect(px, py, 4, TILE_SIZE);
+                    break;
+                    
+                case TILE.TRAP_HIDDEN:
+                    // 隐藏陷阱看起来像地板，但有细微差异
+                    ctx.fillStyle = (tileX + tileY) % 2 === 0 ? COLORS.FLOOR : COLORS.FLOOR_ALT;
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                    // 非常细微的红色调
+                    ctx.fillStyle = 'rgba(255, 50, 50, 0.05)';
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                    break;
+                    
+                case TILE.TRAP_SPIKE:
+                    ctx.fillStyle = COLORS.FLOOR;
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                    // 尖刺
+                    ctx.fillStyle = COLORS.SPIKE;
+                    const spikeCount = 4;
+                    const spikeWidth = TILE_SIZE / spikeCount;
+                    for (let i = 0; i < spikeCount; i++) {
+                        ctx.beginPath();
+                        ctx.moveTo(px + i * spikeWidth, py + TILE_SIZE);
+                        ctx.lineTo(px + i * spikeWidth + spikeWidth / 2, py + 8);
+                        ctx.lineTo(px + (i + 1) * spikeWidth, py + TILE_SIZE);
+                        ctx.fill();
+                    }
+                    break;
+                    
+                case TILE.ICE:
+                    ctx.fillStyle = COLORS.ICE;
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                    // 冰面光泽
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.fillRect(px + 5, py + 5, 10, 3);
+                    ctx.fillRect(px + 20, py + 15, 8, 2);
+                    ctx.fillRect(px + 8, py + 25, 12, 2);
+                    break;
+                    
+                case TILE.BREAKABLE:
+                    ctx.fillStyle = COLORS.BREAKABLE;
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                    // 裂纹效果
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(px + 10, py + 5);
+                    ctx.lineTo(px + 20, py + 20);
+                    ctx.lineTo(px + 15, py + 35);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(px + 30, py + 10);
+                    ctx.lineTo(px + 25, py + 25);
+                    ctx.stroke();
+                    break;
+                    
+                case TILE.LOCKED_DOOR:
+                    ctx.fillStyle = COLORS.DOOR_LOCKED;
+                    ctx.fillRect(px + 4, py + 2, TILE_SIZE - 8, TILE_SIZE - 4);
+                    // 门框
+                    ctx.strokeStyle = COLORS.DOOR_FRAME;
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(px + 4, py + 2, TILE_SIZE - 8, TILE_SIZE - 4);
+                    // 锁
+                    ctx.fillStyle = '#ffcc00';
+                    ctx.fillRect(px + TILE_SIZE - 14, py + TILE_SIZE / 2 - 3, 6, 6);
+                    // X 标记
+                    ctx.strokeStyle = '#880000';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(px + 12, py + 12);
+                    ctx.lineTo(px + TILE_SIZE - 12, py + TILE_SIZE - 12);
+                    ctx.moveTo(px + TILE_SIZE - 12, py + 12);
+                    ctx.lineTo(px + 12, py + TILE_SIZE - 12);
+                    ctx.stroke();
+                    break;
+                    
+                case TILE.EXIT:
+                    // 出口门 - 发光效果
+                    const glow = Math.sin(time / 300) * 0.3 + 0.7;
+                    
+                    // 外发光
+                    ctx.fillStyle = `rgba(100, 255, 150, ${glow * 0.3})`;
+                    ctx.fillRect(px - 2, py - 2, TILE_SIZE + 4, TILE_SIZE + 4);
+                    
+                    // 门本身
+                    ctx.fillStyle = `rgba(68, 136, 68, ${glow})`;
+                    ctx.fillRect(px + 4, py + 2, TILE_SIZE - 8, TILE_SIZE - 4);
+                    
+                    // 门框
+                    ctx.strokeStyle = COLORS.GOAL;
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(px + 4, py + 2, TILE_SIZE - 8, TILE_SIZE - 4);
+                    
+                    // 门把手
+                    ctx.fillStyle = '#ffcc00';
+                    ctx.beginPath();
+                    ctx.arc(px + TILE_SIZE - 12, py + TILE_SIZE / 2, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    break;
+            }
+        }
+
+        function renderPortal(ctx, portal) {
+            const { TILE_SIZE, COLORS } = CONFIG;
+            const time = game.animCounter;
+            const px = portal.x * TILE_SIZE;
+            const py = portal.y * TILE_SIZE;
+            
+            const color = portal.color === 'blue' ? COLORS.PORTAL_BLUE : COLORS.PORTAL_ORANGE;
+            const pulse = Math.sin(time / 200) * 0.3 + 0.7;
+            
+            // 外发光
+            ctx.fillStyle = portal.color === 'blue' 
+                ? `rgba(68, 136, 255, ${pulse * 0.4})` 
+                : `rgba(255, 136, 68, ${pulse * 0.4})`;
+            ctx.beginPath();
+            ctx.arc(px + TILE_SIZE / 2, py + TILE_SIZE / 2, TILE_SIZE / 2 + 4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 传送门主体
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(px + TILE_SIZE / 2, py + TILE_SIZE / 2, TILE_SIZE / 2 - 4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 内部漩涡效果
+            ctx.save();
+            ctx.translate(px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+            ctx.rotate(time / 500);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            for (let i = 0; i < 4; i++) {
+                ctx.rotate(Math.PI / 2);
+                ctx.fillRect(-2, 0, 4, TILE_SIZE / 3);
+            }
+            ctx.restore();
+        }
+
+        function renderPressurePlate(ctx, plate) {
+            const { TILE_SIZE, COLORS } = CONFIG;
+            const px = plate.x * TILE_SIZE;
+            const py = plate.y * TILE_SIZE;
+            
+            // 底板
+            ctx.fillStyle = plate.active ? COLORS.PRESSURE_PLATE_ACTIVE : COLORS.PRESSURE_PLATE;
+            ctx.fillRect(px + 6, py + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+            
+            // 按下效果
+            if (plate.active) {
+                ctx.fillStyle = 'rgba(100, 255, 100, 0.5)';
+                ctx.fillRect(px + 8, py + 8, TILE_SIZE - 16, TILE_SIZE - 16);
+            } else {
+                // 边框
+                ctx.strokeStyle = '#666';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(px + 6, py + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+            }
+        }
+
+        function renderKey(ctx, key) {
+            const { TILE_SIZE, COLORS } = CONFIG;
+            const time = game.animCounter;
+            const px = key.x * TILE_SIZE + TILE_SIZE / 2;
+            const py = key.y * TILE_SIZE + TILE_SIZE / 2;
+            
+            // 浮动动画
+            const floatY = Math.sin(time / 300) * 3;
+            
+            // 发光
+            const glow = Math.sin(time / 200) * 0.3 + 0.7;
+            ctx.fillStyle = `rgba(255, 221, 102, ${glow * 0.4})`;
+            ctx.beginPath();
+            ctx.arc(px, py + floatY, 16, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 钥匙主体
+            ctx.fillStyle = COLORS.KEY;
+            
+            // 钥匙圆环
+            ctx.beginPath();
+            ctx.arc(px, py + floatY - 6, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = COLORS.FLOOR;
+            ctx.beginPath();
+            ctx.arc(px, py + floatY - 6, 4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 钥匙柄
+            ctx.fillStyle = COLORS.KEY;
+            ctx.fillRect(px - 3, py + floatY, 6, 14);
+            
+            // 钥匙齿
+            ctx.fillRect(px, py + floatY + 6, 6, 3);
+            ctx.fillRect(px, py + floatY + 11, 4, 3);
+        }
+
+        function renderPlayer(ctx) {
+            const { TILE_SIZE, COLORS } = CONFIG;
+            const player = game.player;
+            const time = game.animCounter;
+            
+            const x = player.x + TILE_SIZE / 2;
+            const y = player.y + TILE_SIZE / 2;
+            
+            // 阴影
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.beginPath();
+            ctx.ellipse(x, y + 14, 12, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 行走动画
+            const walkCycle = player.moving ? Math.sin(time / 100) * 2 : 0;
+            
+            // 身体
+            ctx.fillStyle = COLORS.PLAYER;
+            ctx.fillRect(x - 8, y - 12 + walkCycle, 16, 20);
+            
+            // 头部
+            ctx.beginPath();
+            ctx.arc(x, y - 14 + walkCycle, 8, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 眼睛（根据方向）
+            ctx.fillStyle = '#000';
+            let eyeOffsetX = 0, eyeOffsetY = 0;
+            switch (player.direction) {
+                case 'up': eyeOffsetY = -2; break;
+                case 'down': eyeOffsetY = 2; break;
+                case 'left': eyeOffsetX = -3; break;
+                case 'right': eyeOffsetX = 3; break;
+            }
+            
+            ctx.fillRect(x - 4 + eyeOffsetX, y - 16 + walkCycle + eyeOffsetY, 3, 3);
+            ctx.fillRect(x + 1 + eyeOffsetX, y - 16 + walkCycle + eyeOffsetY, 3, 3);
+            
+            // 高光
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.fillRect(x - 6, y - 20 + walkCycle, 4, 2);
+        }
+
+        function renderTitleBackground() {
+            const ctx = game.ctx;
+            const time = game.animCounter;
+            
+            // 网格背景
+            ctx.fillStyle = '#0a0a15';
+            ctx.fillRect(0, 0, game.canvas.width, game.canvas.height);
+            
+            const gridSize = 40;
+            
+            // 绘制动态网格线
+            ctx.strokeStyle = 'rgba(100, 100, 150, 0.1)';
+            ctx.lineWidth = 1;
+            
+            for (let x = 0; x <= game.canvas.width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, game.canvas.height);
+                ctx.stroke();
+            }
+            
+            for (let y = 0; y <= game.canvas.height; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(game.canvas.width, y);
+                ctx.stroke();
+            }
+            
+            // 随机浮动粒子
+            const particleCount = 20;
+            for (let i = 0; i < particleCount; i++) {
+                const seed = i * 137.5;
+                const x = (Math.sin(seed + time / 2000) * 0.5 + 0.5) * game.canvas.width;
+                const y = (Math.cos(seed * 0.7 + time / 3000) * 0.5 + 0.5) * game.canvas.height;
+                const size = Math.sin(time / 500 + seed) * 2 + 4;
+                const alpha = Math.sin(time / 400 + seed * 0.3) * 0.3 + 0.5;
+                
+                ctx.fillStyle = `rgba(100, 255, 150, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // 启动游戏
+        window.onload = init;
+    </script>
+</body>
+</html>
